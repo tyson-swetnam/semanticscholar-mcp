@@ -11,6 +11,7 @@ on process configuration (see `config.py`).
 
 import argparse
 import contextlib
+import inspect
 import json
 import logging
 import os
@@ -1356,7 +1357,20 @@ def _forbid_undeclared_arguments(server: MCPServer[Any]) -> None:
             tool.parameters["additionalProperties"] = False
 
 
+def _dedent_descriptions(server: MCPServer[Any]) -> None:
+    """Publish the same tool descriptions on every Python version.
+
+    Python 3.13 strips a docstring's indentation when it compiles it; 3.11 and 3.12
+    keep it, and an indented line after a blank one reads as a code block in Markdown.
+    """
+    manager = getattr(server, "_tool_manager", None)
+    for tool in manager.list_tools() if manager is not None else ():
+        if isinstance(getattr(tool, "description", None), str):
+            tool.description = inspect.cleandoc(tool.description)
+
+
 _forbid_undeclared_arguments(mcp)
+_dedent_descriptions(mcp)
 
 # --------------------------------------------------------------------------- #
 # Command line

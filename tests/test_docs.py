@@ -31,3 +31,15 @@ def test_tool_reference_covers_every_tool_and_hides_no_placeholder():
     # A raw "<word>" outside code would be swallowed as an HTML tag when rendered.
     body = text.split("-->", 1)[1]
     assert "<" not in body
+
+
+def test_published_descriptions_carry_no_docstring_indentation():
+    # Python 3.11 and 3.12 keep a docstring's indentation; the server removes it so that
+    # every version publishes the same text (and the reference above is reproducible).
+    from semanticscholar_mcp import server
+
+    for tool in server.mcp._tool_manager.list_tools():
+        lines = tool.description.splitlines()
+        assert lines and lines[0] == lines[0].strip()
+        assert not [line for line in lines if line.startswith((" ", "\t"))], tool.name
+        assert tool.description == tool.description.strip()
