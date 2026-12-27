@@ -1869,8 +1869,8 @@ async def test_match_title_404_is_a_not_found_tool_error(api, upstream):
     # Live API: HTTP 404 {"error": "Title match not found"}.
     upstream.reply({"error": "Title match not found"}, status=404)
     text = await api.err("match_paper_title", {"title": "zzqqxxyy totalGarbageNonsense qqq"}, requests=1)
-    assert "not found" in text.lower()
-    assert "Title match not found" in text
+    assert "No paper with a closely matching title was found" in text
+    assert "search_papers" in text  # the same hint as for an empty result
 
 
 async def test_match_title_empty_data_is_a_not_found_tool_error(api, upstream):
@@ -3384,6 +3384,10 @@ async def test_an_invalid_value_is_reported_without_pydantic_boilerplate(api):
 async def test_upstream_404_is_a_not_found_tool_error(api, upstream, tool):
     upstream.reply({"error": f"Paper with id {ZERO_SHA} not found"}, status=404)
     text = await api.err(tool, MINIMAL[tool][0], requests=1)
+    if tool == "match_paper_title":
+        # A 404 here means "no close match", so the tool says that and what to try instead.
+        assert text.endswith("No paper with a closely matching title was found. Try search_papers.")
+        return
     assert "not found" in text.lower()
     assert "404" in text
     assert f"Paper with id {ZERO_SHA} not found" in text  # the upstream explanation is kept

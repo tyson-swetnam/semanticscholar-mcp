@@ -1,9 +1,16 @@
 # Semantic Scholar MCP Server
 
+[![CI](https://github.com/tyson-swetnam/semanticscholar-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tyson-swetnam/semanticscholar-mcp/actions/workflows/ci.yml)
+
 A [Model Context Protocol](https://modelcontextprotocol.io) server that gives AI
 assistants read-only access to [Semantic Scholar](https://www.semanticscholar.org):
 papers, authors, citations, recommendations, full-text snippets and the bulk
 dataset releases.
+
+MCP is a standard way to give an AI assistant extra tools. The assistant's
+application (the *client*, such as Claude Code or Claude Desktop) starts this
+server on your computer and calls its tools when you ask about papers. You do
+not call the tools yourself.
 
 It implements the **MCP specification revision
 [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)** and
@@ -14,6 +21,42 @@ This project started as an update of
 [JackKuo666/semanticscholar-MCP-Server](https://github.com/JackKuo666/semanticscholar-MCP-Server)
 to the current specification and became a rewrite. See
 [Changes from the original server](#changes-from-the-original-server).
+
+## Quick start
+
+1. Install [uv](https://docs.astral.sh/uv/) and git, and have
+   [Claude Code](https://code.claude.com/docs/en/quickstart) installed.
+2. Optional: request a
+   [free API key](https://www.semanticscholar.org/product/api#api-key).
+   Semantic Scholar sends it by e-mail, so you can start without one and add
+   it later. [API key](#api-key) explains what a key changes.
+3. Add the server to Claude Code, for all your projects. If you have no key
+   yet, leave out the `--env` line:
+
+   ```bash
+   claude mcp add --scope user semanticscholar \
+     --env SEMANTIC_SCHOLAR_API_KEY=your-key \
+     -- uvx --from git+https://github.com/tyson-swetnam/semanticscholar-mcp semanticscholar-mcp
+   ```
+
+4. Start a new Claude Code session; one that was already running does not see
+   the new server. Inside it, `/mcp` shows each server's status. If
+   `semanticscholar` is not connected, see
+   [Troubleshooting](docs/troubleshooting.md#connecting).
+5. Ask in plain language, for example:
+   - "Find recent papers on lidar forest canopy height, published since 2020."
+   - "What is arXiv 1706.03762 about? Which papers have cited it since 2026?"
+   - "Recommend papers similar to that one, and list its authors' other work."
+
+Other clients, a local checkout and HTTP are covered under
+[Install and connect](#install-and-connect).
+
+## Documentation
+
+- [Usage guide](docs/usage.md): example prompts, paper ID forms, fields, paging,
+  filters, worked examples, datasets and errors.
+- [Tool reference](docs/tools.md): every argument and result field (generated).
+- [Troubleshooting](docs/troubleshooting.md): connection and call failures.
 
 ## Tools
 
@@ -44,8 +87,12 @@ Paper IDs can be a 40-character Semantic Scholar ID or a prefixed external ID:
 DOIs, arXiv IDs, PMC IDs (`PMC1234567`) and URLs are accepted and prefixed for
 you. A `doi.org` link is looked up by its DOI, and an arXiv version suffix
 (`1706.03762v5`) is dropped, because Semantic Scholar resolves neither form.
+The [usage guide](docs/usage.md#paper-identifiers) lists every accepted form.
 
-Each tool returns only the fields requested through its `fields` argument. The
+Most tools take a `fields` argument and ask Semantic Scholar only for the
+fields it names; `search_snippets` and the dataset tools have none. Semantic
+Scholar occasionally adds a field that was not asked for; see
+[Choosing fields](docs/usage.md#choosing-fields). The
 defaults are small and differ by tool: `get_paper` and `match_paper_title`
 include the abstract and TLDR, while the search and list tools return a short
 summary record. Each tool's `fields` description lists its default. Fields with
@@ -78,7 +125,10 @@ logged, or returned in a result.
 
 The server reads the key from its environment only; it does not load a `.env`
 file. Either put the key in your MCP client's configuration, as shown below, or
-start the server with `uv run --env-file .env semanticscholar-mcp`.
+keep it in a file and let uv load it. In a local checkout that has a `.env`
+file, run `uv run --env-file .env semanticscholar-mcp` from the checkout
+directory. Without a checkout, give `uvx` the file by absolute path:
+`uvx --env-file /path/to/.env --from git+https://github.com/tyson-swetnam/semanticscholar-mcp semanticscholar-mcp`.
 
 ## Install and connect
 
@@ -89,10 +139,14 @@ with `uv run --locked --directory /path/to/semanticscholar-mcp semanticscholar-m
 which also uses the dependency versions pinned in `uv.lock`.
 
 The `uvx` form installs whatever is on the default branch at that moment. To
-stay on a version you have reviewed, append a tag or commit to the URL, for
-example `git+https://github.com/tyson-swetnam/semanticscholar-mcp@<commit>`.
+stay on a version you have reviewed, append a tag or commit hash to the URL,
+for example `git+https://github.com/tyson-swetnam/semanticscholar-mcp@COMMIT`, where `COMMIT` is the hash shown by `git log` or on
+the GitHub commit page.
 
 ### Claude Code
+
+The Quick start command is the one below with `--scope user` added. If you ran
+it, the server is already registered: do not add it again under the same name.
 
 ```bash
 claude mcp add semanticscholar \
@@ -100,7 +154,56 @@ claude mcp add semanticscholar \
   -- uvx --from git+https://github.com/tyson-swetnam/semanticscholar-mcp semanticscholar-mcp
 ```
 
+Without `--scope`, the server is added in the `local` scope: for you only, and
+only in the project directory where you run the command. `--scope user` makes
+it available in all your projects. `--scope project` writes it to a `.mcp.json`
+file that is meant to be shared with the project, so do not put a key there.
+
+`--env` saves the key in Claude Code's configuration. To keep it in one file of
+your own instead, clone this repository and put the key in its `.env` file:
+
+```bash
+git clone https://github.com/tyson-swetnam/semanticscholar-mcp
+cd semanticscholar-mcp
+cp .env.example .env    # then put your key after SEMANTIC_SCHOLAR_API_KEY=
+```
+
+Then register the checkout. Use absolute paths, so that the command works from
+any directory:
+
+```bash
+claude mcp add --scope user semanticscholar \
+  -- uv run --locked --env-file /path/to/semanticscholar-mcp/.env \
+  --directory /path/to/semanticscholar-mcp semanticscholar-mcp
+```
+
+`uvx` takes `--env-file` as well, so the GitHub form works with a key file and
+no clone; [API key](#api-key) shows the command.
+
+To check, or to undo it:
+
+```bash
+claude mcp list                    # every configured server and its status
+claude mcp get semanticscholar     # this server's scope, command and status
+claude mcp remove semanticscholar
+```
+
+Run the first two from a project folder you have already opened and trusted in
+Claude Code. Elsewhere a stdio server is not started for the check, and its
+status reads `Not checked`.
+
+A session that was already running does not see a newly added server: start a
+new one. Inside a session, `/mcp` shows each server's status. The first `uvx`
+launch downloads and builds the package, so it is slower than later ones.
+
 ### Claude Desktop and other clients that use `mcpServers`
+
+Add this entry to the client's configuration file. For Claude Desktop that is
+`claude_desktop_config.json`; the MCP guide
+[Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers)
+shows how to open it. Restart the client afterwards. If the client cannot find
+`uvx`, see
+[Troubleshooting](docs/troubleshooting.md#the-server-is-shown-as-failed-or-is-still-connecting).
 
 ```json
 {
@@ -124,7 +227,9 @@ Omit the `env` block to run without a key.
 
 ### Streamable HTTP
 
-By default the server speaks stdio. To serve HTTP on your own machine instead:
+By default the server speaks stdio: the client starts it as a child process and
+talks to it over standard input and output. To serve HTTP on your own machine
+instead:
 
 ```bash
 SEMANTIC_SCHOLAR_API_KEY=your-key \
@@ -133,7 +238,12 @@ SEMANTIC_SCHOLAR_API_KEY=your-key \
 ```
 
 The endpoint is `http://127.0.0.1:8000/mcp`. It is stateless: there are no
-sessions, and every request stands alone. To connect Claude Code to it:
+sessions, and every request stands alone. If the server stops with
+`address already in use`, another program holds the port: choose another with
+`--port` and use that number in the URL.
+
+To connect Claude Code to it (if you already added the stdio server as
+`semanticscholar`, remove that entry first or use another name here):
 
 ```bash
 claude mcp add --transport http semanticscholar http://127.0.0.1:8000/mcp
@@ -141,8 +251,8 @@ claude mcp add --transport http semanticscholar http://127.0.0.1:8000/mcp
 
 The server has **no authentication of its own**, so anyone who can reach the
 port can spend your API key's quota. It therefore binds to `127.0.0.1`, checks
-the `Host` and `Origin` headers, and refuses to bind to any other address unless
-you pass `--allowed-host`. Those header checks keep web pages and DNS-rebinding
+the `Host` and `Origin` headers, and refuses to bind to anything but
+`127.0.0.1`, `localhost` or `::1` unless you pass `--allowed-host`. Those header checks keep web pages and DNS-rebinding
 attacks out; they are not access control, because a client chooses its own
 `Host` header. On a machine you share with other users, anyone logged in can
 reach `127.0.0.1`, so prefer stdio there.
@@ -158,7 +268,8 @@ uvx --from git+https://github.com/tyson-swetnam/semanticscholar-mcp semanticscho
 
 `--allowed-host` must equal the `Host` header the proxy forwards, port included:
 `mcp.example.org` does not match `mcp.example.org:8443`, and `HOST:*` accepts
-any port. If the proxy runs on another machine, bind a private interface instead
+any port (quote it, as in `--allowed-host 'mcp.example.org:*'`, so that the
+shell leaves the `*` alone). If the proxy runs on another machine, bind a private interface instead
 and firewall the port so that only the proxy can reach it. On such a bind only
 the `--allowed-host` values are accepted, so if the proxy sends its upstream
 address as `Host` (nginx does by default), either pass that too, for example
@@ -173,9 +284,9 @@ another origin also needs the proxy to handle CORS.
 | Environment variable | Default | Meaning |
 | --- | --- | --- |
 | `SEMANTIC_SCHOLAR_API_KEY` | none | API key. `S2_API_KEY` is used if this is unset |
-| `SEMANTIC_SCHOLAR_RATE_LIMIT` | `1` | Maximum requests per second to Semantic Scholar, shared by all tool calls. Raise it if you have been granted a higher limit; `0` disables throttling |
-| `SEMANTIC_SCHOLAR_TIMEOUT` | `30` | Seconds allowed for one request to Semantic Scholar, from sending it to reading the whole response. A tool call that is retried can take longer |
-| `SEMANTIC_SCHOLAR_MAX_RETRIES` | `3` | Extra attempts after an HTTP 429 or a transient gateway or network failure |
+| `SEMANTIC_SCHOLAR_RATE_LIMIT` | `1` | Maximum requests per second to Semantic Scholar, from `0` to `1000`, shared by all tool calls. Raise it if you have been granted a higher limit; `0` disables throttling |
+| `SEMANTIC_SCHOLAR_TIMEOUT` | `30` | Seconds, from `1` to `300`, allowed for one request to Semantic Scholar, from sending it to reading the whole response. A tool call that is retried can take longer |
+| `SEMANTIC_SCHOLAR_MAX_RETRIES` | `3` | Extra attempts, from `0` to `10`, after an HTTP 429, 502, 503 or 504 or a connection failure. A timeout is not retried |
 | `SEMANTIC_SCHOLAR_API_BASE_URL` | `https://api.semanticscholar.org` | Override for testing; must be `https` unless it points at localhost |
 
 Add `--help` to the launch command for the command-line options. `--log-level
@@ -186,11 +297,21 @@ stderr; the default level does not.
 
 MCP clients may call several tools at once, while a Semantic Scholar key allows
 one request per second across all endpoints. The server therefore queues every
-outbound request through a single limiter, retries a 429 a few times with
-increasing waits (holding back the queued requests as well), and otherwise
-reports a rate-limit error the model can read. A call that the client cancels
-while it waits gives its place back. Semantic Scholar sometimes returns 429
-below the documented rate, so an occasional call takes a few seconds longer.
+outbound request through a single limiter. A call that the client cancels while
+it waits gives its place back. A request answered with 429 is sent again: by
+default up to four attempts, with waits of 1, 2 and 4 seconds between them,
+during which the queued requests are held back too. A `Retry-After` header can
+lengthen a wait, but no wait is longer than 8 seconds.
+
+Semantic Scholar can answer 429 well below the documented rate, so a call can
+take several seconds longer than usual and can still fail after the last
+attempt. It then returns a tool error that contains
+`Semantic Scholar rate limit exceeded (HTTP 429)` and says to try again, which
+the model can do. Raising `SEMANTIC_SCHOLAR_MAX_RETRIES` gives fewer such
+failures for a slower worst case: each retry after the third adds a wait of 8
+seconds, so the maximum of 10 retries can wait 63 seconds in all.
+[Troubleshooting](docs/troubleshooting.md#rate-limits) has a table of waiting
+times and the other causes of this error.
 
 ## Protocol support
 
@@ -244,7 +365,13 @@ cd semanticscholar-mcp
 uv sync
 uv run pytest               # offline tests against a fake upstream
 uv run ruff check . && uv run ruff format --check .
+uv run python scripts/generate_tool_reference.py   # rewrites docs/tools.md
 ```
+
+CI runs the tests and both ruff checks on Python 3.11, 3.12 and 3.13.
+[docs/tools.md](docs/tools.md) is generated from the server's tool list.
+Regenerate it after changing a tool: a test (`tests/test_docs.py`) fails when
+it is out of date.
 
 The live tests call the real API. Put your key in `.env` (copy `.env.example`;
 the file is git-ignored) and run:
