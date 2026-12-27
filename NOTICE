@@ -1,0 +1,36 @@
+semanticscholar-mcp
+===================
+
+Copyright (c) 2026, The Regents of the University of New Mexico.
+Developed by the Center for Advanced Research Computing (CARC) at The
+University of New Mexico and individual contributors. Licensed under the
+BSD 3-Clause terms in the LICENSE file.
+
+Origin
+------
+This project began as an update of JackKuo666/semanticscholar-MCP-Server
+(https://github.com/JackKuo666/semanticscholar-MCP-Server, commit aaf4acb,
+2025-03-25) to the Model Context Protocol specification revision 2026-07-28.
+That project's README states that it is licensed under the MIT License; the
+repository itself contains no LICENSE file or copyright notice. The code here
+was rewritten from scratch against a different SDK major version and no source
+files were copied, but the idea, the server name and the original four-tool
+design are credited to that project and its author.
+
+Design ideas (no code) were also taken from FujishigeTemma/semantic-scholar-cli
+(https://github.com/FujishigeTemma/semantic-scholar-cli): small default field
+sets, bounded paging, and error messages that carry a hint.
+
+Data
+----
+This software retrieves data from the Semantic Scholar APIs
+(https://www.semanticscholar.org/product/api), provided by the Allen Institute
+for AI. It is not affiliated with or endorsed by Semantic Scholar or the Allen
+Institute for AI. Use of the APIs and of the data they return is governed by
+the Semantic Scholar API License Agreement
+(https://www.semanticscholar.org/product/api/license) and by the license of
+each dataset, which the dataset READMEs state. The agreement asks users to
+attribute "Semantic Scholar" and, in scientific publications, to cite:
+
+  Kinney et al., "The Semantic Scholar Open Data Platform", 2023.
+  https://www.semanticscholar.org/paper/cb92a7f9d9dbcf9145e32fdfa0e70e2a6b828eb1
